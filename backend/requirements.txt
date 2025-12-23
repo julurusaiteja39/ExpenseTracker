@@ -2,16 +2,18 @@ fastapi==0.115.5
 uvicorn[standard]==0.32.0
 python-dotenv==1.0.1
 
-# LangChain + LangGraph stack (0.3.x family, kept compatible)
-langchain==0.3.7
-langchain-community==0.3.7
-langchain-core==0.3.15
-langchain-openai==0.2.6
+# LangChain + LangGraph stack (kept <0.3.0 to satisfy mem0 dependency)
+langchain==0.2.16
+langchain-community==0.2.16
+langchain-core
+langchain-openai==0.1.23
 langgraph==0.2.45
-langchain-text-splitters==0.3.2
+langchain-text-splitters==0.2.2
 
 faiss-cpu==1.9.0.post1
 pillow==11.0.0
 pytesseract==0.3.13
 PyPDF2==3.0.1
 pdf2image==1.17.0
+mem0ai==0.1.7
+langsmith>=0.1.38

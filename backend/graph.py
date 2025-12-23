@@ -5,6 +5,7 @@ from langgraph.graph import StateGraph, END
 from langchain_openai import ChatOpenAI
 
 from .config import OPENAI_MODEL
+from .memory import search_memories
 from .storage import get_vectorstore
 
 
@@ -29,20 +30,30 @@ class AdvisorAnswer(BaseModel):
 
 class AdvisorState(TypedDict, total=False):
     question: str
+    user_id: str
     retrieved_context: str
     analysis_points: List[str]
     answer: str
     tips: List[str]
     categories_in_context: List[str]
     category_totals: Dict[str, float]
+    mem_hits: List[Dict]
 
 
 def retrieve_node(state: AdvisorState) -> AdvisorState:
     question = state["question"]
+    user_id = state.get("user_id", "default")
     vs = get_vectorstore()
     retriever = vs.as_retriever(search_kwargs={"k": 8})
     docs = retriever.invoke(question)
-    context = "\n\n".join(d.page_content for d in docs)
+    vector_context = "\n\n".join(d.page_content for d in docs)
+
+    mem_hits = search_memories(question, user_id=user_id, k=5)
+    mem_context = "\n\n".join(hit.get("text", "") for hit in mem_hits if hit.get("text"))
+
+    # Combine Mem0 context first, then FAISS context.
+    context_parts = [mem_context, vector_context]
+    context = "\n\n".join(part for part in context_parts if part.strip())
 
     categories: List[str] = []
     totals: Dict[str, float] = {}
@@ -69,6 +80,7 @@ def retrieve_node(state: AdvisorState) -> AdvisorState:
         "retrieved_context": context,
         "categories_in_context": categories,
         "category_totals": totals,
+        "mem_hits": mem_hits,
     }
 
 
@@ -161,11 +173,12 @@ def build_workflow():
 
     graph.add_node("retrieve", retrieve_node)
     graph.add_node("analyze", analyze_node)
-    graph.add_node("answer", answer_node)
+    # Node name must differ from state keys; keep function name but rename node identifier.
+    graph.add_node("respond", answer_node)
 
     graph.set_entry_point("retrieve")
     graph.add_edge("retrieve", "analyze")
-    graph.add_edge("analyze", "answer")
-    graph.add_edge("answer", END)
+    graph.add_edge("analyze", "respond")
+    graph.add_edge("respond", END)
 
     return graph

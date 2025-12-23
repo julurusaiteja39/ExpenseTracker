@@ -3,6 +3,7 @@ from pydantic import BaseModel, Field
 
 class AskQuestionRequest(BaseModel):
     question: str = Field(..., description="Natural language finance question")
+    user_id: Optional[str] = Field(default="default", description="User scope for memories and personalization.")
 
 class AskQuestionResponse(BaseModel):
     answer: str
